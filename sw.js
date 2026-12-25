@@ -1,7 +1,7 @@
 "use strict";
 /* Хранит только файлы приложения. Данные таблицы и ключ сюда не попадают.
    VERSION ставит `npm run stamp`; новая версия вступает в силу при следующем открытии. */
-const VERSION = "a5143b1a4028";
+const VERSION = "f5a3deeaa837";
 const FILES = ["./", "app.css", "config.js", "transport.js", "app.js", "manifest.webmanifest", "icon-180.png"];
 const CACHE = `budget-app-${VERSION}`;
 addEventListener("install", (event) => {

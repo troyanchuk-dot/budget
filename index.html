@@ -60,6 +60,10 @@
         <span>История</span>
       </button>
     </div>
+    <button class="to-month" id="openMonth" type="button">
+      <span id="monthNow"></span><span class="diff" id="monthDiff"></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+    </button>
 
     <div class="notice" id="homeNotice" role="status" hidden>
       <span id="homeNoticeText"></span>
@@ -87,6 +91,31 @@
     <button id="historyNoticeRetry" type="button">Повторить</button>
   </div>
   <div class="page" id="historyList"></div>
+</section>
+
+<!-- Месяц: сравнение с прошлым -->
+<section class="screen side" id="month" aria-labelledby="monthTitle" inert>
+  <header class="nav">
+    <button class="back" id="closeMonth" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Назад
+    </button>
+    <h1 id="monthTitle" tabindex="-1">Месяц</h1>
+  </header>
+  <div class="page">
+    <div class="month-pick">
+      <button id="monthPrev" type="button" aria-label="Предыдущий месяц"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <h2 id="monthName" aria-live="polite"></h2>
+      <button id="monthNext" type="button" aria-label="Следующий месяц"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+    <div class="budgets" id="monthBudgets" role="group" aria-label="Бюджет"></div>
+    <div class="month-total">
+      <p id="monthPeriod"></p>
+      <p class="sum" id="monthSum"></p>
+      <p id="monthWas"></p>
+    </div>
+    <div class="day" id="monthList"></div>
+    <p class="month-note" id="monthNote"></p>
+  </div>
 </section>
 
 <!-- Редактирование -->

@@ -40,6 +40,15 @@
     return new Intl.DateTimeFormat("ru-RU", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })
       .format(asUtc(date)).replace(/\s*г\.$/, "");
   }
+  const TO_MONTH = ["январю", "февралю", "марту", "апрелю", "маю", "июню", "июлю", "августу", "сентябрю", "октябрю", "ноябрю", "декабрю"];
+  const monthName = (month) => new Intl.DateTimeFormat("ru-RU", { timeZone: "UTC", month: "long" }).format(asUtc(`${month}-01`));
+  const capital = (text) => text[0].toUpperCase() + text.slice(1);
+  function shiftMonth(month, by) {
+    const d = asUtc(`${month}-01`);
+    d.setUTCMonth(d.getUTCMonth() + by);
+    return d.toISOString().slice(0, 7);
+  }
+  const lastDay = (month) => shiftDay(`${shiftMonth(month, 1)}-01`, -1); // дата последнего дня месяца
   const shortDate = (date) => longDate(date).replace(/\s\d{4}$/, "");
   function dayTitle(date, today) {
     if (date === today) return `Сегодня, ${shortDate(date)}`;
@@ -52,6 +61,8 @@
     const [whole, rest] = (cents / 100).toFixed(2).split(".");
     return `${whole.replace(/\B(?=(\d{3})+$)/g, "\u00a0")},${rest}\u00a0€`;
   }
+  const euros = (cents) => money(Math.round(cents / 100) * 100).replace(",00", "");
+  const signed = (cents, format) => `${cents > 0 ? "+" : cents < 0 ? "−" : ""}${format(Math.abs(cents))}`;
   function parseAmount(text) {
     const clean = text.replace(/[\s€]/g, "").replace(".", ",");
     const match = /^(\d{1,7})(?:,(\d{0,2}))?$/.exec(clean);
@@ -134,6 +145,38 @@
     return operations
       .filter((o) => o.type === "Расход" && o.budget === budget && o.date === today)
       .reduce((sum, o) => sum + o.cents, 0);
+  }
+
+  /* ---------- Сравнение с прошлым месяцем ----------
+     Незаконченный месяц сравнивается с теми же числами прошлого, законченный — с целым.
+     Операции с будущей датой в текущий месяц ещё не входят. */
+  function compareMonth(month, budget, today = todayBerlin()) {
+    const before = shiftMonth(month, -1), end = lastDay(month);
+    const partial = month === today.slice(0, 7) && today < end;
+    const to = partial ? today : end;
+    const beforeEnd = lastDay(before);
+    const beforeTo = partial && `${before}${today.slice(7)}` < beforeEnd ? `${before}${today.slice(7)}` : beforeEnd;
+    const first = operations.reduce((min, o) => (o.date < min ? o.date : min), today);
+    const rows = new Map();
+    let now = 0, was = 0;
+    for (const o of operations) {
+      if (o.type !== "Расход" || o.budget !== budget) continue;
+      const current = o.date >= `${month}-01` && o.date <= to;
+      if (!current && !(o.date >= `${before}-01` && o.date <= beforeTo)) continue;
+      if (!rows.has(o.category)) rows.set(o.category, { category: o.category, now: 0, was: 0, items: [] });
+      const row = rows.get(o.category);
+      if (current) { row.now += o.cents; row.items.push(o); now += o.cents; } else { row.was += o.cents; was += o.cents; }
+    }
+    const list = [...rows.values()];
+    for (const row of list) {
+      row.diff = row.now - row.was;
+      // Заметный рост: больше 10 € и больше 20 %. Заметное снижение: больше 10 €.
+      row.mark = row.diff > 1000 && row.diff * 5 > row.was ? "up" : row.diff < -1000 ? "down" : "";
+      row.items.sort((a, b) => b.cents - a.cents || b.date.localeCompare(a.date));
+    }
+    const known = first <= beforeTo; // были ли тогда вообще записи
+    list.sort((a, b) => (known ? b.diff - a.diff : 0) || b.now - a.now || a.category.localeCompare(b.category));
+    return { month, before, to, beforeTo, partial, now, was, diff: now - was, known, first, list };
   }
 
   /* ---------- Форма (общая для внесения и редактирования) ---------- */
@@ -236,6 +279,7 @@
     renderToday();
     renderHistory();
     renderNotice();
+    renderMonth();
     remember();
   }
 
@@ -247,6 +291,11 @@
     const changed = sum.textContent !== text;
     sum.textContent = text;
     sum.classList.toggle("long", text.length > 11);
+    const month = compareMonth(todayBerlin().slice(0, 7), budget);
+    $("monthNow").textContent = `${capital(monthName(month.month))}: ${euros(month.now)}`;
+    $("monthDiff").textContent = !month.known ? "" : Math.round(month.diff / 100)
+      ? `${signed(month.diff, euros)} к ${TO_MONTH[Number(month.before.slice(5)) - 1]}` : "как в прошлом";
+    $("monthDiff").classList.toggle("up", month.diff > 0);
     $("todayBudget").textContent = refreshing ? `${budget} · обновляю…` : budget;
     if (animate && changed) {
       sum.classList.remove("bump");
@@ -329,6 +378,45 @@
     $("historyList").replaceChildren(...out);
     $("history").scrollTop = top;
   }
+  let shownMonth = "", shownBudget = ""; // пусто, пока экран «Месяц» закрыт
+  const openCategories = new Set();
+  function renderMonth() {
+    if (!shownMonth) return;
+    const today = todayBerlin(), m = compareMonth(shownMonth, shownBudget, today);
+    const period = (to) => (to === lastDay(to.slice(0, 7)) ? `Весь ${monthName(to.slice(0, 7))}` : `1–${shortDate(to)}`).replace("1–1 ", "1 ");
+    const then = period(m.beforeTo);
+    $("monthName").textContent = `${capital(monthName(m.month))} ${m.month.slice(0, 4)}`;
+    $("monthPrev").disabled = m.month <= m.first.slice(0, 7);
+    $("monthNext").disabled = m.month >= today.slice(0, 7);
+    $("monthBudgets").replaceChildren(...BUDGETS.map((budget) => {
+      const button = node("button", "", budget);
+      button.type = "button";
+      button.dataset.budget = budget;
+      button.setAttribute("aria-pressed", String(budget === shownBudget));
+      return button;
+    }));
+    $("monthPeriod").textContent = period(m.to);
+    $("monthSum").textContent = money(m.now);
+    $("monthWas").textContent = m.known ? `${then}: ${money(m.was)}, разница ${signed(m.diff, money)}` : "Раньше записей нет, сравнивать не с чем";
+    $("monthList").replaceChildren(...(m.list.length ? m.list.map((row) => {
+      const box = node("details", "cat"), head = node("summary");
+      box.open = openCategories.has(row.category);
+      box.addEventListener("toggle", () => { openCategories[box.open ? "add" : "delete"](row.category); });
+      head.append(node("b", "", row.category), node("span", "money", money(row.now)));
+      if (m.known) head.append(node("small", "", `было ${money(row.was)}`),
+        node("small", `diff ${row.mark}`, `${{ up: "▲ ", down: "▼ " }[row.mark] || ""}${row.diff ? signed(row.diff, money) : "без изменений"}`));
+      box.append(head, ...row.items.map((o) => {
+        const item = node("p", "item");
+        item.append(node("span", "", [shortDate(o.date), o.comment || o.account].join(" · ")), node("span", "money", money(o.cents)));
+        return item;
+      }));
+      if (!row.items.length) box.append(node("p", "item", "В этом месяце трат нет"));
+      return box;
+    }) : [node("p", "none", "Расходов нет")]));
+    const late = m.known && m.first > `${m.before}-01` ? `Записи начались ${shortDate(m.first)}, поэтому сравнение неполное. ` : "";
+    $("monthNote").textContent = !m.known ? "" : late + (m.partial
+      ? "Сравниваются одинаковые дни двух месяцев. Платёж, прошедший в другой день, может временно исказить разницу." : "Сравниваются целые месяцы.");
+  }
   function renderNotice() {
     const count = outbox.list().filter((o) => !sending.has(o.id)).length;
     const text = [stale, count && `Не подтверждено операций: ${count}`].filter(Boolean).join(". ");
@@ -355,14 +443,13 @@
   }
 
   /* ---------- Переходы ---------- */
-  const ORDER = ["home", "history", "edit"];
+  const OPEN = { home: [], history: ["history"], edit: ["history", "edit"], month: ["month"] };
   function show(name) {
     document.activeElement?.blur();
-    const level = ORDER.indexOf(name);
-    ORDER.forEach((id, i) => {
-      $(id).inert = i !== level;
-      if (i) $(id).classList.toggle("open", i <= level);
-    });
+    for (const id of Object.keys(OPEN)) {
+      $(id).inert = id !== name;
+      if (id !== "home") $(id).classList.toggle("open", OPEN[name].includes(id));
+    }
   }
 
   /* ---------- События ---------- */
@@ -527,6 +614,31 @@
     $("openHistory").focus({ preventScroll: true });
   });
 
+  $("openMonth").addEventListener("click", () => {
+    shownMonth = todayBerlin().slice(0, 7);
+    shownBudget = add.f.budget.value;
+    openCategories.clear();
+    renderMonth();
+    $("month").scrollTop = 0;
+    show("month");
+    $("monthTitle").focus({ preventScroll: true });
+  });
+  $("closeMonth").addEventListener("click", () => {
+    shownMonth = "";
+    show("home");
+    $("openMonth").focus({ preventScroll: true });
+  });
+  for (const [id, by] of [["monthPrev", -1], ["monthNext", 1]]) $(id).addEventListener("click", () => {
+    shownMonth = shiftMonth(shownMonth, by);
+    renderMonth();
+  });
+  $("monthBudgets").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-budget]");
+    if (!button) return;
+    shownBudget = button.dataset.budget;
+    renderMonth();
+  });
+
   $("historyList").addEventListener("click", (event) => {
     const row = event.target.closest("[data-action], .op");
     if (!row) return;
@@ -618,6 +730,7 @@
     currentDay = today;
     renderToday();
     renderHistory();
+    renderMonth();
   }
   setInterval(() => {
     checkDay();
