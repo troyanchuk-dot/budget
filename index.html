@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Бюджет</title>
+<meta name="description" content="Личный бюджет">
+<meta name="theme-color" content="#081017">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Бюджет">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="splash" id="splash">
+  <img src="icon-180.png" alt="" width="108" height="108">
+  <p class="splash-title">Бюджет</p>
+  <p role="status" id="splashText">Загрузка…</p>
+  <div class="progress" aria-hidden="true"></div>
+  <button class="retry" id="retry" type="button" hidden>Повторить</button>
+  <noscript>Включите JavaScript, чтобы открыть приложение.</noscript>
+</div>
+
+
+<!-- Подключение: один раз на каждом телефоне -->
+<main class="setup" id="setup" hidden>
+  <form id="setupForm" novalidate>
+    <h1 id="setupTitle" tabindex="-1">Подключение</h1>
+    <p>Вставьте ключ из настроек скрипта. Он сохранится только на этом телефоне.</p>
+    <p class="first">Сначала добавьте «Бюджет» на экран «Домой» и введите ключ уже там: Safari и значок хранят его отдельно.</p>
+    <label for="setupKey">Ключ</label>
+    <input id="setupKey" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="setupError">
+    <p class="error" id="setupError" role="alert"></p>
+    <button class="primary" id="setupSubmit" type="submit">Подключить</button>
+  </form>
+</main>
+
+<!-- Главный экран -->
+<main class="screen" id="home" inert>
+  <div class="page">
+    <h1 class="sr-only">Бюджет</h1>
+
+    <div class="today">
+      <section aria-live="polite" aria-atomic="true">
+        <h2>Потрачено сегодня</h2>
+        <p class="sum" id="todaySum">0,00 €</p>
+        <p class="which" id="todayBudget">Семейный</p>
+        <p class="said" id="said" aria-hidden="true"></p>
+      </section>
+      <button class="to-history" id="openHistory" type="button" aria-label="История операций">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4M3.5 3.8v4.6h4.6M12 7.5V12l3 2"/></svg>
+        <span>История</span>
+      </button>
+    </div>
+
+    <div class="notice" id="homeNotice" role="status" hidden>
+      <span id="homeNoticeText"></span>
+      <button id="homeNoticeRetry" type="button">Повторить</button>
+    </div>
+
+    <form id="addForm" novalidate>
+      <div class="card" data-fields></div>
+      <p class="status" data-status role="alert"></p>
+      <div class="bar"><button class="primary" type="submit">Сохранить</button></div>
+    </form>
+  </div>
+</main>
+
+<!-- История -->
+<section class="screen side" id="history" aria-labelledby="historyTitle" inert>
+  <header class="nav">
+    <button class="back" id="closeHistory" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Назад
+    </button>
+    <h1 id="historyTitle" tabindex="-1">История</h1>
+  </header>
+  <div class="notice" id="historyNotice" role="status" hidden>
+    <span id="historyNoticeText"></span>
+    <button id="historyNoticeRetry" type="button">Повторить</button>
+  </div>
+  <div class="page" id="historyList"></div>
+</section>
+
+<!-- Редактирование -->
+<section class="screen side" id="edit" aria-labelledby="editTitle" inert>
+  <header class="nav"><h1 id="editTitle" tabindex="-1">Изменить операцию</h1></header>
+  <div class="page">
+    <form id="editForm" novalidate>
+      <div class="card" data-fields></div>
+      <p class="status" data-status role="alert"></p>
+      <div class="bar">
+        <button class="primary" type="submit">Сохранить изменения</button>
+        <button class="secondary" id="cancelEdit" type="button">Отмена</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
+
+<!-- Поля одинаковы для внесения и редактирования -->
+<template id="fields">
+  <div class="field">
+    <label data-for="date">Дата</label>
+    <div class="date">
+      <input type="date" data-name="date" required>
+      <div class="date-view" aria-hidden="true"><span></span>
+        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+      </div>
+    </div>
+  </div>
+  <div class="split">
+    <div class="field"><label data-for="type">Тип</label><select data-name="type"></select></div>
+    <div class="field"><label data-for="budget">Бюджет</label><select data-name="budget"></select></div>
+  </div>
+  <div class="field">
+    <label data-for="amount">Сумма в евро</label>
+    <input data-name="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+    <p class="error" data-error role="alert"></p>
+  </div>
+  <div class="field half"><label data-for="category">Категория</label><select data-name="category"></select></div>
+  <div class="field half"><label data-for="account">Счёт</label><select data-name="account"></select></div>
+  <div class="field">
+    <label data-for="comment">Комментарий</label>
+    <input data-name="comment" type="text" autocomplete="off" enterkeyhint="done" maxlength="200" placeholder="Необязательно">
+  </div>
+</template>
+<script src="config.js"></script>
+<script src="transport.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

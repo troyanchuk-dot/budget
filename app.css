@@ -1,0 +1,187 @@
+html,body{margin:0;background:#081017;color:#f3f7fb;font:400 17px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+.splash p{margin:0}
+.splash{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#081017;text-align:center;transition:opacity .3s,visibility .3s}
+.splash.done{opacity:0;visibility:hidden}
+.splash img{border-radius:24%}
+.splash-title{margin:16px 0 4px;font-size:26px;font-weight:650}
+.splash p:not(.splash-title){color:#b7c5d3}
+.progress{margin-top:20px;width:112px;height:3px;border-radius:3px;overflow:hidden;background:#26394b}
+.progress::before{content:"";display:block;height:100%;width:40%;border-radius:inherit;background:#67c96b;animation:slide 1.15s ease-in-out infinite alternate}
+@keyframes slide{to{transform:translateX(150%)}}
+/* Цвета и формы взяты из действующего приложения */
+:root{
+  color-scheme:dark;
+  --bg:#081017;--card:#101e2a;--field:#26394b;--line:#314b60;--field-line:#38536a;
+  --text:#f3f7fb;--muted:#b7c5d3;--accent:#67c96b;--expense:#ff9f97;
+  --top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{font:400 17px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2,p{margin:0}
+button,input,select{font:inherit;color:inherit;margin:0}
+button{cursor:pointer;touch-action:manipulation}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:3px solid rgba(103,201,107,.55);outline-offset:2px}
+h1:focus{outline:none}
+
+/* Экраны: у каждого своя прокрутка, поэтому позиция истории не теряется */
+.screen{position:fixed;inset:0;overflow:hidden auto;overscroll-behavior:contain;background:var(--bg);scroll-padding:70px 0 100px}
+.side{transform:translateX(100%);visibility:hidden;transition:transform .32s cubic-bezier(.32,.72,0,1),visibility .32s}
+.side.open{transform:none;visibility:visible}
+#history{z-index:2}#edit{z-index:3}
+.page{width:100%;max-width:460px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left,0px)) 0 max(16px,env(safe-area-inset-right,0px))}
+
+/* iOS 27 при запуске с экрана «Домой» сообщает нижний отступ 0, хотя полоса жестов есть. Она есть у всех
+   вытянутых iPhone (экран выше двух ширин); у iPhone SE её нет, и там отступ не нужен. */
+@media (display-mode:standalone) and (orientation:portrait) and (max-device-aspect-ratio:1/2){:root{--bottom:max(34px,env(safe-area-inset-bottom,0px))}}
+
+/* Экран формы целиком помещается в доступную высоту. --room — сколько места осталось сверх самой плотной
+   раскладки: от 0 до 270px. Оно распределяется между полями, отступами и верхним блоком, а остаток — поровну между
+   строками карточки, поэтому пустого места над кнопкой нет. Если места всё же мало
+   (крупный шрифт, сообщение на низком экране), прокручиваются поля, а сообщения и кнопка остаются на виду. */
+#home,#edit{container-type:size;padding-bottom:var(--bottom);overflow:hidden auto}
+#home .page,#edit .page,#home form,#edit form{display:flex;flex-direction:column}
+#home .page{--tight:590px}
+#edit .page{--tight:611px;--extra:0px}
+.page{--room:clamp(0px,100cqh - var(--tight) - var(--extra),270px);--gap:calc(6px + var(--room)*.035);--out:min(6px + var(--room)*.06,16px);--field-h:calc(44px + var(--room)*.03)}
+#home .page{min-height:min(100%,900px);height:100%;max-height:900px;padding-top:var(--out)}
+#home form,#edit form{flex:1 1 auto;min-height:0}
+#home .today,#home .notice{flex:none}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Главный */
+.today{display:flex;align-items:center;gap:10px;min-height:calc(80px + var(--room)*.12);margin-bottom:var(--out);padding:4px 12px 4px 16px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(180deg,#16301f,#101e2a 85%)}
+.today section{position:relative;flex:1}
+.today h2{font-size:14px;line-height:17px;font-weight:600;color:var(--muted)}
+.sum{font-size:clamp(30px,8.5cqw,34px);line-height:37px;font-weight:750;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap;transform-origin:0 50%;margin:calc(var(--room)*.02) 0}
+.sum.long{font-size:clamp(24px,7.4cqw,32px)}
+.sum.bump{animation:bump .45s ease-out}
+@keyframes bump{35%{transform:scale(1.07);color:var(--accent)}}
+.which{font-size:14px;line-height:17px;font-weight:650;color:var(--accent)}
+.to-history{flex:none;display:flex;align-items:center;gap:7px;min-height:48px;padding:0 13px 0 11px;border:1px solid var(--field-line);border-radius:16px;background:var(--field);font-size:16px;font-weight:650}
+.to-history svg{width:21px;height:21px;color:var(--accent)}
+.to-history:active{background:#314a60}
+.op:active{background:#1a2c3b}
+
+/* Форма */
+.card{flex:1 1 auto;min-height:150px;display:grid;grid-template-columns:1fr 1fr;align-content:space-evenly;gap:var(--gap) 12px;padding:calc(8px + var(--room)*.02) 15px;overflow:hidden auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:22px;background:var(--card)}
+.card>*{grid-column:1/-1}
+.field{display:grid;gap:calc(3px + var(--room)*.02)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{font-size:14px;line-height:17px;font-weight:650;color:var(--muted)}
+.field input,.field select,.date-view{display:block;width:100%;height:var(--field-h);padding:0 14px;border:1px solid var(--field-line);border-radius:14px;background-color:var(--field);font-size:17px;font-weight:600;outline:none}
+.field input::placeholder{color:#aebdcb;opacity:1;font-weight:400}
+.field select{appearance:none;-webkit-appearance:none;padding-right:34px;text-overflow:ellipsis;background-repeat:no-repeat;background-position:right 13px center;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23b7c5d3' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 8 8 8 8-8'/%3E%3C/svg%3E")}
+.field input:focus,.field select:focus,.date input:focus+.date-view{border-color:#74d577;box-shadow:0 0 0 3px rgba(103,201,107,.2)}
+.field input.bad{border-color:#ff9999}
+.error{font-size:15px;font-weight:600;color:#ff9999}
+.error:empty{display:none}
+.date{position:relative}
+.field .date input{position:absolute;inset:0;z-index:1;height:100%;opacity:0;cursor:pointer;-webkit-appearance:none}
+.date-view{display:flex;align-items:center;justify-content:space-between}
+.date-view svg{width:22px;height:22px;color:var(--muted)}
+
+/* Кнопки действий всегда под рукой: внизу экрана, рядом с полями, а не поверх них */
+.bar{flex:none;display:grid;gap:8px;margin-top:auto;padding:var(--out) 0 max(0px,var(--out) - var(--bottom))}
+.typing .bar{opacity:0;pointer-events:none}
+.primary,.secondary{width:100%;min-height:calc(48px + var(--room)*.03);border:0;border-radius:16px;font-size:18px;font-weight:750}
+.primary{background:var(--accent);color:#071009}
+.primary:active{background:#58b65c}
+.secondary{background:var(--field);color:var(--text);font-weight:650}
+.secondary:active{background:#314a60}
+
+/* История */
+.nav{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:center;min-height:calc(var(--top) + 52px);padding-top:var(--top);background:var(--bg);border-bottom:1px solid #1b2c3a}
+.nav h1{font-size:19px;font-weight:700}
+.back{position:absolute;left:4px;bottom:3px;display:flex;align-items:center;gap:1px;min-height:46px;padding:0 12px 0 4px;border:0;background:none;color:var(--accent);font-size:17px;font-weight:600}
+.back svg{width:25px;height:25px}
+#historyList{padding-bottom:calc(var(--bottom) + 24px)}
+#historyList h2{margin:20px 4px 8px;font-size:17px;font-weight:700}
+.day{overflow:hidden;border:1px solid var(--line);border-radius:22px;background:var(--card)}
+.op{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:3px 10px;width:100%;min-height:64px;padding:12px 16px;border:0;background:none;text-align:left;align-content:center}
+.op+.op{border-top:1px solid #21384a}
+.op b{font-weight:650;overflow-wrap:anywhere}
+.op .money{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--expense)}
+.op .money.in{color:var(--accent)}
+.op .at{padding-top:2px;font-size:15px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.op small{grid-column:2/-1;font-size:15px;color:var(--muted);overflow-wrap:anywhere}
+.op .note{color:#8fa1b2}
+.op:focus-visible{outline-offset:-3px;border-radius:20px}
+
+/* Редактирование */
+#edit.open{display:flex;flex-direction:column}
+#edit .nav{flex:none}
+#edit .page{flex:1 1 auto;min-height:0;padding-top:var(--out)}
+
+/* Низкий экран (iPhone SE в Safari): категория и счёт в одной строке, кнопки исправления рядом */
+@container (max-height:589.9px){
+  #home .page{--tight:521px}
+  #home .half{grid-column:auto}
+}
+@container (max-height:610.9px){
+  #edit .page{--tight:555px}
+  #edit .bar{grid-template-columns:3fr 2fr}
+}
+@container (max-height:554.9px){
+  #edit .page{--tight:486px}
+  #edit .half{grid-column:auto}
+}
+
+.toast{position:fixed;left:50%;bottom:calc(var(--bottom) + 88px);z-index:10;width:max-content;max-width:calc(100% - 40px);padding:12px 18px;border:1px solid #3f7a4a;border-radius:16px;background:#17301f;color:#dff5e0;font-size:16px;font-weight:650;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:0;visibility:hidden;transform:translate(-50%,12px);transition:opacity .2s,transform .2s,visibility .2s;pointer-events:none}
+.toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.toast.low{bottom:calc(var(--bottom) + 24px)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+  .progress::before{width:100%}
+}
+
+/* Дополнения к макету */
+:root{--top:0px;--strip:env(safe-area-inset-top,0px)}
+.screen{top:var(--strip)}
+.status{flex:none;padding:6px 4px 0;line-height:19px;text-align:center;font-size:15px;font-weight:600;color:#ffcf5c}
+.status:empty{display:none}
+.primary:disabled{opacity:.6}
+.op:disabled{opacity:1;cursor:default}
+.op:disabled:active{background:none}
+.empty{margin-top:32px;text-align:center;color:var(--muted)}
+.retry{margin-top:20px;min-height:48px;padding:0 26px;border:0;border-radius:16px;background:var(--accent);color:#071009;font-weight:700}
+
+/* Подключение */
+.setup{position:fixed;inset:0;z-index:21;overflow:hidden auto;padding:calc(env(safe-area-inset-top,0px) + 48px) 24px 24px;background:var(--bg)}
+.setup[hidden]{display:none}
+.setup form{display:grid;gap:14px;max-width:412px;margin:0 auto}
+.setup h1{font-size:26px}
+.setup form>p:not(.error){color:var(--muted)}
+.setup form>.first{display:none;padding:12px 14px;border:1px solid var(--field-line);border-radius:14px;color:inherit}
+@media (pointer:coarse) and (display-mode:browser){.setup form>.first{display:block}}
+.setup input{-webkit-text-security:disc;width:100%;height:52px;padding:0 14px;border:1px solid var(--field-line);border-radius:14px;background:var(--field);font-size:17px;outline:none}
+.setup input:focus{border-color:#74d577;box-shadow:0 0 0 3px rgba(103,201,107,.2)}
+.setup .primary{min-height:52px;margin-top:4px}
+
+/* Неподтверждённые операции и устаревшие данные */
+.notice{display:flex;align-items:center;gap:12px;margin:0 0 var(--out,10px);padding:6px 8px 6px 14px;line-height:18px;border:1px solid #6b5a2b;border-radius:18px;background:#241f12;color:#ffcf5c;font-size:15px;font-weight:600}
+.notice[hidden]{display:none}
+.notice span{flex:1}
+.notice button,.op .acts button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:14px;background:var(--field);color:var(--text);font-size:15px;font-weight:650}
+.notice button:disabled{opacity:.6}
+#historyNotice{max-width:428px;margin:12px auto 0;width:calc(100% - 32px)}
+.op.waiting:active{background:none}
+.op .state{color:#ffcf5c;font-weight:600}
+.op .acts{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.none{padding:18px 16px;color:var(--muted)}
+.future summary{display:flex;align-items:center;gap:10px;min-height:48px;margin-top:14px;padding:0 14px 0 16px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--muted);font-weight:650;list-style:none;cursor:pointer}
+.future summary::-webkit-details-marker{display:none}
+.future summary::after{content:"";width:8px;height:8px;margin:-4px 4px 0 auto;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.future[open] summary::after{margin-top:4px;transform:rotate(225deg)}
+
+/* Сообщения не ложатся на поля и кнопки. Предупреждениям и ошибкам отводится место в форме,
+   короткое «Сохранено» на главном экране появляется в верхнем блоке над суммой */
+#home .page{--n:0px;--s:0px;--e:0px;--extra:calc(var(--n) + var(--s) + var(--e))}
+#home .page:has(.notice:not([hidden])){--n:74px}
+#home .page:has(.status:not(:empty)){--s:46px}
+#home .page:has(.error:not(:empty)){--e:26px}
+.said{position:absolute;z-index:1;top:-5px;left:-9px;box-sizing:border-box;width:max-content;min-width:158px;max-width:calc(100% + 9px);padding:4px 9px;border:1px solid #3f7a4a;border-radius:11px;background:#17301f;color:#dff5e0;font-size:14px;line-height:17px;font-weight:650;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s;pointer-events:none}
+.said.show{opacity:1;visibility:visible}
+body:has(#home:not([inert])) .toast{clip-path:inset(50%)}
